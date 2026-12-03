@@ -20,6 +20,9 @@ jobs:
   build-debug-apk:
     name: Build ARM64 Debug APK
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -30,21 +33,34 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Install command-line tools only; install each SDK package separately below.
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: '12266719'
-          accept-android-sdk-licenses: true
+      # Install command-line tools directly. setup-android@v3 currently attempts
+      # to resolve the removed legacy SDK package "tools" on this runner.
+      - name: Install Android command-line tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 3 -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          mkdir -p android-tools
+          unzip -q commandlinetools.zip -d android-tools
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          mv android-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
 
       - name: Install Android SDK platform 35
-        run: sdkmanager --install "platforms;android-35"
+        run: sdkmanager --sdk_root="$ANDROID_HOME" --install "platforms;android-35"
 
       - name: Install Android Build Tools 35
-        run: sdkmanager --install "build-tools;35.0.0"
+        run: sdkmanager --sdk_root="$ANDROID_HOME" --install "build-tools;35.0.0"
 
       - name: Install Android platform tools
-        run: sdkmanager --install "platform-tools"
+        run: sdkmanager --sdk_root="$ANDROID_HOME" --install "platform-tools"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
