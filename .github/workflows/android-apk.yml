@@ -35,7 +35,10 @@ jobs:
         with:
           cmdline-tools-version: '12266719'
           accept-android-sdk-licenses: true
-          packages: 'platforms;android-35,build-tools;35.0.0,platform-tools'
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+            platform-tools
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
